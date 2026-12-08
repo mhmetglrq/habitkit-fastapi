@@ -1,17 +1,29 @@
 from typing import Protocol
 
-from app.schemas.habit import HabitCreate, HabitDelete, HabitUpdate, SetHabitArchived
+from app.schemas.habit import HabitCreate, HabitResponse, HabitUpdate
 
 
 class HabitRepository(Protocol):
-    def get_habits(
+    def get(
+        self,
+        user_id: int,
+        habit_id: int,
+    ) -> HabitResponse | None: ...
+
+    def list(
         self, user_id: int, archived: bool | None = None
-    ) -> list[HabitCreate]: ...
+    ) -> list[HabitResponse]: ...
 
-    def create_habit(self, habit: HabitCreate) -> HabitCreate: ...
+    def create(self, user_id: int, data: HabitCreate) -> HabitResponse: ...
 
-    def update_habit(self, habit: HabitUpdate) -> HabitUpdate: ...
+    def update(
+        self, user_id: int, habit_id: int, data: HabitUpdate
+    ) -> HabitResponse | None: ...
 
-    def delete_habit(self, habit: HabitDelete) -> int: ...
+    def delete(
+        self,
+        user_id: int,
+        habit_id: int,
+    ) -> bool: ...
 
-    def set_habit_archived(self, habit: SetHabitArchived) -> int: ...
+    def set_archived(self, user_id: int, habit_id: int, archived: bool) -> bool: ...
