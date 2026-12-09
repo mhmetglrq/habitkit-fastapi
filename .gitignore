@@ -9,3 +9,27 @@ wheels/
 # Virtual environments
 .venv
 .env
+
+# macOS
+.DS_Store
+
+# Test and tool caches
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# Editor settings
+.vscode/
+.idea/
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Logs
+*.log
+
+# Other env files, keep the example tracked
+.env.*
+!.env.example
