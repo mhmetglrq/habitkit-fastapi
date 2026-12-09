@@ -33,6 +33,7 @@ class ToggleCompletionResult(BaseModel):
     habit_id: int = Field(
         ..., description="ID of the habit for which completion was toggled"
     )
+    user_id: int = Field(..., description="ID of the user who toggled the completion")
     completion_date: date = Field(
         ..., description="Date of the completion that was toggled"
     )

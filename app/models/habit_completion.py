@@ -14,10 +14,18 @@ class HabitCompletion(Base):
     __tablename__ = "habit_completions"
     __table_args__ = (UniqueConstraint("habit_id", "completion_date"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     habit_id: Mapped[int] = mapped_column(
         ForeignKey(
             "habits.id",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "users.id",
             ondelete="CASCADE",
         ),
         nullable=False,
