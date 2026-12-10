@@ -23,13 +23,5 @@ class HabitCompletion(Base):
         nullable=False,
         index=True,
     )
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey(
-            "users.id",
-            ondelete="CASCADE",
-        ),
-        nullable=False,
-        index=True,
-    )
     completion_date: Mapped[date]
     habit: Mapped["Habit"] = relationship(back_populates="completions")

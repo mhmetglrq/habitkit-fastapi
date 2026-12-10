@@ -53,3 +53,14 @@ class ToggleCompletion(BaseModel):
     timezone: str = Field(
         "Europe/Istanbul", description="Timezone of the user toggling the completion"
     )
+
+
+class HabitCompletionStats(BaseModel):
+    habit_id: int
+    name: str
+    completed_days: int = Field(
+        ..., description="Number of days the habit was completed"
+    )
+    total_days: int = Field(
+        ..., description="Total number of days tracked for the habit"
+    )

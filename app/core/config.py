@@ -11,6 +11,11 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
     database_url: str
     db_echo: bool = False
+    llm_base_url: str = "http://localhost:11434/v1"
+    llm_model: str = "qwen3:8b"
+    llm_api_key: str = "ollama"
+    llm_timeout: float = 120.0
+    llm_max_retries: int = 2
 
 
 @lru_cache
