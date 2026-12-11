@@ -33,3 +33,4 @@ htmlcov/
 # Other env files, keep the example tracked
 .env.*
 !.env.example
+app/evals/results/
