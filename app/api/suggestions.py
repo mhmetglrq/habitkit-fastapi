@@ -7,7 +7,7 @@ from app.schemas.suggestion import SuggestionRequest, SuggestionResponse
 router = APIRouter(prefix="/suggestions", tags=["suggestions"])
 
 
-@router.post("/suggestions", response_model=SuggestionResponse)
+@router.post("", response_model=SuggestionResponse)
 def suggest_habits(
     service: SuggestionServiceDep,
     user_id: UserIdDep,

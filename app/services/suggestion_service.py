@@ -11,7 +11,6 @@ class SuggestionService:
 
     def suggest(self, user_id: int, request: SuggestionRequest) -> SuggestionResponse:
         stats = self.completion_repo.get_completion_stats(user_id, days=7)
-        print(type(stats), stats[:2] if isinstance(stats, list) else stats)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
@@ -26,6 +25,6 @@ class SuggestionService:
 
         filtered = [
             s for s in result.suggestions if s.name.casefold().strip() not in existing
-        ]
+        ]   
 
         return SuggestionResponse(suggestions=filtered[: request.count])
