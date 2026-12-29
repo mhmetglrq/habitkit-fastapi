@@ -11,6 +11,7 @@ dependencies = [
     "fastapi[standard]>=0.165.2",
     "ollama>=0.6.5",
     "openai>=3.66.0",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "sqlalchemy>=2.1.10",
