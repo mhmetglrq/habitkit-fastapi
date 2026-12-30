@@ -1,0 +1,17 @@
+[
+  { "goal": "Gece uyuyamıyorum", "expected": ["Evening screens", "Food and drinks", "Regular schedule", "Bedroom"] },
+  { "goal": "Yatakta telefona bakmayı bırakmak istiyorum", "expected": ["Evening screens"] },
+  { "goal": "Akşam kahvesi uykumu kaçırıyor", "expected": ["Food and drinks"] },
+  { "goal": "Her sabah farklı saatte kalkıyorum", "expected": ["Regular schedule"] },
+  { "goal": "Odam çok sıcak, rahat uyuyamıyorum", "expected": ["Bedroom"] },
+  { "goal": "Haftada ne kadar spor yapmalıyım?", "expected": ["Weekly target"] },
+  { "goal": "Spora vaktim yok ama hareket etmek istiyorum", "expected": ["Starting small"] },
+  { "goal": "Bir gün kaçırdım, her şey bozuldu mu?", "expected": ["Missing a day"] },
+  { "goal": "Alışkanlık edinmek kaç gün sürer?", "expected": ["How long it takes"] },
+  { "goal": "Yapacağım şeyi hep unutuyorum", "expected": ["Choosing a cue"] },
+  { "goal": "I want to stop scrolling in bed", "expected": ["Evening screens"] },
+  { "goal": "Daha çok kitap okumak istiyorum", "expected": [] },
+  { "goal": "Daha çok su içmek istiyorum", "expected": [] },
+  { "goal": "Para biriktirmek istiyorum", "expected": [] },
+  { "goal": "Aklıma gelmediği için yapamıyorum", "expected": ["Choosing a cue"] }
+]
