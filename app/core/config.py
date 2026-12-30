@@ -1,12 +1,16 @@
 from functools import lru_cache
+from typing import Literal
 
+from openai.types.shared import ReasoningEffort
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
     app_name: str = "HabitKit API"
-    environment: str = "development"
+    # Not a plain str: a typo such as "prod" must fail at startup, not open the dev routes.
+    environment: Literal["development", "production"] = "development"
     debug: bool = True
     cors_origins: list[str] = ["http://localhost:3000"]
     database_url: str
@@ -14,14 +18,15 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:11434/v1"
     llm_model: str = "qwen3:8b"
     llm_api_key: str = "ollama"
-    llm_timeout: float = 120.0
-    llm_max_retries: int = 2
+    llm_timeout: float = Field(default=30.0, gt=0)  # one attempt
+    llm_total_timeout: float = Field(default=45.0, gt=0, le=45)  # all attempts
+    llm_max_retries: int = Field(default=2, ge=0)
     openai_api_key: str = ""
-    llm_reasoning_effort: str = "none"
+    llm_reasoning_effort: ReasoningEffort = "none"
     embedding_model: str = "text-embedding-3-large"
-    
+    moderation_model: str = "omni-moderation-latest"
 
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # pyright: ignore[reportCallIssue]  (read from env)

@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.llm.client import LLMClient
 from app.llm.embeddings import EmbeddingClient, OpenAIEmbeddingClient
+from app.llm.moderation import ModerationClient, OpenAIModerationClient
 from app.llm.openai_client import OpenAICompatibleClient
 from app.repositories.completion_repository import CompletionRepository
 from app.repositories.habit_repository import HabitRepository
@@ -46,9 +47,10 @@ def get_llm_client() -> LLMClient:
     s = get_settings()
     return OpenAICompatibleClient(
         base_url=s.llm_base_url,
-        api_key=s.openai_api_key, 
+        api_key=s.openai_api_key,
         model=s.llm_model,
         timeout=s.llm_timeout,
+        total_timeout=s.llm_total_timeout,
         max_retries=s.llm_max_retries,
         reasoning_effort=s.llm_reasoning_effort,
     )
@@ -63,6 +65,15 @@ def get_embedding_client() -> EmbeddingClient:
     return OpenAIEmbeddingClient(s.openai_api_key, s.embedding_model)
 
 
+@lru_cache
+def get_moderation_client() -> ModerationClient:
+    s = get_settings()
+    return OpenAIModerationClient(s.openai_api_key, s.moderation_model)
+
+
+ModerationClientDep = Annotated[ModerationClient, Depends(get_moderation_client)]
+
+
 def get_knowledge_service(
     session: Annotated[Session, Depends(get_db)],
     embeddings: Annotated[EmbeddingClient, Depends(get_embedding_client)],
@@ -75,11 +86,11 @@ KnowledgeServiceDep = Annotated[KnowledgeService, Depends(get_knowledge_service)
 
 
 def get_suggestion_service(
-    completion_repo: CompletionRepoDep,
     llm: LLMClientDep,
     knowledge: KnowledgeServiceDep,
+    moderation: ModerationClientDep,
 ) -> SuggestionService:
-    return SuggestionService(completion_repo, llm, knowledge)
+    return SuggestionService(llm, knowledge, moderation)
 
 
 SuggestionServiceDep = Annotated[SuggestionService, Depends(get_suggestion_service)]

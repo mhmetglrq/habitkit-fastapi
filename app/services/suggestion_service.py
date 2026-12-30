@@ -1,8 +1,8 @@
 import logging
 
 from app.llm.client import LLMClient, LLMError
+from app.llm.moderation import ModerationClient
 from app.prompts.habit_suggestions import SYSTEM_PROMPT, build_user_prompt
-from app.repositories.completion_repository import CompletionRepository
 from app.schemas.knowledge import KnowledgeHit
 from app.schemas.suggestion import (
     SourcedSuggestion,
@@ -12,6 +12,7 @@ from app.schemas.suggestion import (
     SuggestionResponse,
 )
 from app.services.knowledge_service import KnowledgeService
+from app.services.support import support_message
 
 logger = logging.getLogger(__name__)
 
@@ -19,29 +20,36 @@ logger = logging.getLogger(__name__)
 class SuggestionService:
     def __init__(
         self,
-        completion_repo: CompletionRepository,
         llm: LLMClient,
         knowledge: KnowledgeService | None = None,
+        moderation: ModerationClient | None = None,
     ) -> None:
-        self.completion_repo = completion_repo
         self.llm = llm
         self.knowledge = knowledge
+        self.moderation = moderation
 
-    def suggest(self, user_id: int, request: SuggestionRequest) -> SuggestionResponse:
-        stats = self.completion_repo.get_completion_stats(user_id, days=7)
-        notes = self._find_notes(request.goal)
+    def suggest(self, request: SuggestionRequest) -> SuggestionResponse:
+        goal = (request.goal or "").strip() or None
 
+        if self._is_flagged(goal):
+            return self._support_response(request.language)
+
+        notes = self._find_notes(goal)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
                 "role": "user",
-                "content": build_user_prompt(stats, request.count, request.goal, notes),
+                "content": build_user_prompt(
+                    request.habits, request.count, request.language, goal, notes
+                ),
             },
         ]
 
         result = self.llm.generate_structured(messages, SuggestionDrafts)
+        if result.needs_support:
+            return self._support_response(request.language)
 
-        existing = {s.name.casefold().strip() for s in stats}
+        existing = {habit.name.casefold().strip() for habit in request.habits}
         suggestions = [
             self._with_sources(draft, notes)
             for draft in result.suggestions
@@ -50,14 +58,30 @@ class SuggestionService:
 
         return SuggestionResponse(suggestions=suggestions[: request.count])
 
+    def _is_flagged(self, goal: str | None) -> bool:
+        if self.moderation is None or goal is None:
+            return False
+        try:
+            return self.moderation.needs_support(goal)
+        except LLMError:
+            # needs_support in the LLM schema still covers this request.
+            logger.warning("Moderation failed, relying on the LLM safety check")
+            return False
+
     def _find_notes(self, goal: str | None) -> list[KnowledgeHit]:
-        if self.knowledge is None or not goal or not goal.strip():
+        if self.knowledge is None or goal is None:
             return []
         try:
             return self.knowledge.search(goal)
         except LLMError:
             logger.warning("Knowledge search failed, continuing without notes")
             return []
+
+    @staticmethod
+    def _support_response(language: str) -> SuggestionResponse:
+        return SuggestionResponse(
+            suggestions=[], support_message=support_message(language)
+        )
 
     @staticmethod
     def _with_sources(

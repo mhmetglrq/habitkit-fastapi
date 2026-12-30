@@ -20,5 +20,5 @@ class OpenAIEmbeddingClient:
                 model=self._model, input=texts, dimensions=1536
             )
         except OpenAIError as e:
-            raise LLMError(f"OpenAI embedding error: {e!s}") from e
+            raise LLMError(f"Embedding request failed: {type(e).__name__}") from None
         return [item.embedding for item in response.data]

@@ -24,4 +24,5 @@ class LLMClient(Protocol):
             messages (list[dict[str,str]]): List of messages to send to the LLM.
             response_model (type[T]): Pydantic model class for the expected response.
             temperature (float, optional): Sampling temperature for generation. Defaults to 0.7."""
+        ...
 
