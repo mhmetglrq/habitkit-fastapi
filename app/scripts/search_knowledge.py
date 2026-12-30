@@ -1,19 +1,14 @@
 import sys
+from pathlib import Path
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.llm.embeddings import OpenAIEmbeddingClient
 from app.repositories.sql_knowledge_repository import SQLKnowledgeRepository
+from app.services.chunking import chunk_markdown
 from app.services.knowledge_service import KnowledgeService
 
-TEXTS = [
-    "Avoid screens for an hour before bed to fall asleep faster.",
-    "Attach a new habit to something you already do every day.",
-    "A short walk after meals is an easy way to move more.",
-    "Keep a glass of water on your desk so you drink more often.",
-    "Start with two minutes a day; consistency beats intensity.",
-]
-
+KNOWLEDGE_DIR = Path(__file__).parents[1] / "knowledge"
 
 def main() -> None:
     s = get_settings()
@@ -23,10 +18,17 @@ def main() -> None:
             OpenAIEmbeddingClient(s.openai_api_key, s.embedding_model),
         )
         if sys.argv[1] == "--index":
-            service.index(TEXTS)
+            chunks = [
+                chunk
+                for path in sorted(KNOWLEDGE_DIR.glob("*.md"))
+                for chunk in chunk_markdown(path.read_text(encoding="utf-8"), path.name)
+            ]
+            
+            service.index(chunks)
+            print(f"{len(chunks)} chunks indexed")
             return
         for hit in service.search(sys.argv[1]):
-            print(f"{hit.score:.3f}  {hit.text}")
+            print(f"{hit.score:.3f}  {hit.text}\n   {hit.source}\n")
 
 
 if __name__ == "__main__":
