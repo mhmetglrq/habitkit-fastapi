@@ -56,7 +56,7 @@ class SuggestionService:
         try:
             return self.knowledge.search(goal)
         except LLMError:
-            logger.warning("Knowledge search failed for goal: %s", goal, exc_info=True)
+            logger.warning("Knowledge search failed, continuing without notes")
             return []
 
     @staticmethod

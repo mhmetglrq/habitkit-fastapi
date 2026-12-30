@@ -20,7 +20,7 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
 
 class InMemoryKnowledgeRepository:
     def __init__(self) -> None:
-        self._items: list[tuple[str, list[float]]] = []
+        self._items: list[tuple[KnowledgeText, list[float]]] = []
 
     def replace_all(
         self, chunks: list[KnowledgeText], embeddings: list[list[float]]

@@ -21,7 +21,7 @@ def main() -> None:
             chunks = [
                 chunk
                 for path in sorted(KNOWLEDGE_DIR.glob("*.md"))
-                for chunk in chunk_markdown(path.read_text(encoding="utf-8"), path.name)
+                for chunk in chunk_markdown(path.read_text(encoding="utf-8"))
             ]
             
             service.index(chunks)
