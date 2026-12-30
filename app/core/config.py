@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     llm_timeout: float = 120.0
     llm_max_retries: int = 2
     openai_api_key: str = ""
+    llm_reasoning_effort: str = "none"
     embedding_model: str = "text-embedding-3-small"
+    
 
 
 @lru_cache
