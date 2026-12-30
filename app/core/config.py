@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     llm_reasoning_effort: ReasoningEffort = "none"
     embedding_model: str = "text-embedding-3-large"
     moderation_model: str = "omni-moderation-latest"
+    quota_secret: str = Field(min_length=32)
+    quota_install_daily: int = 5
+    quota_ip_daily: int = 100
+    quota_global_daily: int = 2000
 
 
 @lru_cache
