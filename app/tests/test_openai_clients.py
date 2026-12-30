@@ -123,12 +123,15 @@ def test_moderation_categories(monkeypatch, category, expected):
     names = [f.alias or n for n, f in Categories.model_fields.items()]
     categories = {name: name == category for name in names}
     result = SimpleNamespace(categories=Categories.model_validate(categories))
+    clean = SimpleNamespace(
+        categories=Categories.model_validate(dict.fromkeys(names, False))
+    )
     client = OpenAIModerationClient("key", "model")
     monkeypatch.setattr(
-        client._client.moderations, "create", lambda **_: SimpleNamespace(results=[result])
+        client._client.moderations, "create", lambda **_: SimpleNamespace(results=[clean, result])
     )
 
-    assert client.needs_support("text") is expected
+    assert client.needs_support(["text"]) is expected
 
 
 def test_moderation_error_becomes_llm_error(monkeypatch):
@@ -139,4 +142,4 @@ def test_moderation_error_becomes_llm_error(monkeypatch):
     monkeypatch.setattr(client._client.moderations, "create", create)
 
     with pytest.raises(LLMError):
-        client.needs_support("text")
+        client.needs_support(["text"])

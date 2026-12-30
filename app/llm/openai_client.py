@@ -1,6 +1,7 @@
 import logging
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
@@ -11,6 +12,7 @@ from openai import (
     OpenAIError,
     RateLimitError,
 )
+from openai.types import CompletionUsage
 from openai.types.shared import ReasoningEffort
 from pydantic import ValidationError
 
@@ -38,6 +40,7 @@ class OpenAICompatibleClient:
         max_retries: int = 2,
         retry_delay: float = 0.5,
         reasoning_effort: ReasoningEffort = "none",
+        on_usage: Callable[[CompletionUsage], None] | None = None,
     ) -> None:
         # The loop below is the only retry mechanism, so the SDK's own is off.
         self._client = OpenAI(base_url=base_url, api_key=api_key, max_retries=0)
@@ -47,6 +50,7 @@ class OpenAICompatibleClient:
         self._max_retries = max_retries
         self._retry_delay = retry_delay
         self._reasoning_effort: ReasoningEffort = reasoning_effort
+        self._on_usage = on_usage  # called in the caller's thread, once per attempt
 
     def generate_structured(
         self,
@@ -128,4 +132,6 @@ class OpenAICompatibleClient:
             completion = future.result(timeout=timeout)
         finally:
             executor.shutdown(wait=False)
+        if self._on_usage and completion.usage:
+            self._on_usage(completion.usage)
         return completion.choices[0].message.content or ""

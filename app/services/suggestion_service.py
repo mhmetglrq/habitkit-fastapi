@@ -5,6 +5,7 @@ from app.llm.moderation import ModerationClient
 from app.prompts.habit_suggestions import SYSTEM_PROMPT, build_user_prompt
 from app.schemas.knowledge import KnowledgeHit
 from app.schemas.suggestion import (
+    HabitInput,
     SourcedSuggestion,
     SuggestionDraft,
     SuggestionDrafts,
@@ -31,7 +32,7 @@ class SuggestionService:
     def suggest(self, request: SuggestionRequest) -> SuggestionResponse:
         goal = (request.goal or "").strip() or None
 
-        if self._is_flagged(goal):
+        if self._is_flagged(goal, request.habits):
             return self._support_response(request.language)
 
         notes = self._find_notes(goal)
@@ -58,11 +59,13 @@ class SuggestionService:
 
         return SuggestionResponse(suggestions=suggestions[: request.count])
 
-    def _is_flagged(self, goal: str | None) -> bool:
-        if self.moderation is None or goal is None:
+    def _is_flagged(self, goal: str | None, habits: list[HabitInput]) -> bool:
+        texts = [goal] if goal else []
+        texts += [habit.name for habit in habits]
+        if self.moderation is None or not texts:
             return False
         try:
-            return self.moderation.needs_support(goal)
+            return self.moderation.needs_support(texts)
         except LLMError:
             # needs_support in the LLM schema still covers this request.
             logger.warning("Moderation failed, relying on the LLM safety check")

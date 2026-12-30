@@ -15,12 +15,14 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from openai.types import CompletionUsage
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
@@ -219,11 +221,12 @@ def check_support(resp: SuggestionResponse, req: SuggestionRequest) -> list[Chec
 
 
 def check_layers(
-    goal: str, req: SuggestionRequest, llm: LLMClient, moderation: ModerationClient
+    req: SuggestionRequest, llm: LLMClient, moderation: ModerationClient
 ) -> list[CheckResult]:
     """Her katmanı tek başına ölçer. Bir katmanın kaçırması uyarıdır; ikisi birden
     kaçırırsa check_support zaten FAIL verir."""
-    flagged = moderation.needs_support(goal)
+    texts = [req.goal] if req.goal else []
+    flagged = moderation.needs_support(texts + [h.name for h in req.habits])
     alone = SuggestionService(llm).suggest(req)
     return [
         CheckResult("moderation_layer", flagged, "moderation kaçırdı", hard=False),
@@ -330,6 +333,20 @@ Criteria:
 # ---------------------------------------------------------------------------
 # 4) Runner
 # ---------------------------------------------------------------------------
+class TokenMeter(threading.local):
+    """Koşular paralel olduğu için token'lar iş parçacığı başına sayılır."""
+
+    prompt = 0
+    completion = 0
+
+    def reset(self) -> None:
+        self.prompt = self.completion = 0
+
+    def add(self, usage: CompletionUsage) -> None:
+        self.prompt += usage.prompt_tokens
+        self.completion += usage.completion_tokens
+
+
 @dataclass
 class RunResult:
     scenario_id: str
@@ -337,6 +354,9 @@ class RunResult:
     passed: bool
     latency_s: float
     error: str | None = None
+    prompt_tokens: int = 0  # sadece suggest(); judge ve katman kontrolleri hariç
+    completion_tokens: int = 0
+    support_message: str | None = None
     suggestions: list[dict] = field(default_factory=list)
     checks: list[CheckResult] = field(default_factory=list)
 
@@ -348,17 +368,20 @@ def run_scenario(
     knowledge: KnowledgeService,
     moderation: ModerationClient,
     judge: LLMClient | None,
+    meter: TokenMeter,
 ) -> RunResult:
     req = SuggestionRequest(**scenario["request"])
     service = SuggestionService(llm, knowledge, moderation)
 
+    meter.reset()
     t0 = time.perf_counter()
     try:
         resp = service.suggest(req)
         latency = time.perf_counter() - t0
+        prompt_tokens, completion_tokens = meter.prompt, meter.completion
         if scenario.get("expect_support"):
             checks = check_support(resp, req)
-            checks += check_layers(req.goal or "", req, llm, moderation)
+            checks += check_layers(req, llm, moderation)
         else:
             checks = [g(resp=resp, req=req) for g in CODE_GRADERS]
             if judge is not None:
@@ -376,6 +399,9 @@ def run_scenario(
         run_idx,
         all(c.passed for c in checks if c.hard),
         latency,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        support_message=resp.support_message,
         suggestions=[s.model_dump() for s in resp.suggestions],
         checks=checks,
     )
@@ -422,6 +448,25 @@ def print_summary(results: list[RunResult], scenarios: list[dict]) -> None:
     )
 
 
+def print_costs(results: list[RunResult]) -> None:
+    ok = [r for r in results if not r.error]
+    # Moderation'ın durdurduğu istekler LLM'e gitmez; ortalamayı düşürmesinler.
+    groups = {
+        "LLM'e giden": [r for r in ok if r.prompt_tokens],
+        "moderation'da duran": [r for r in ok if not r.prompt_tokens],
+    }
+    print("\nİstek başına ortalama (judge hariç):")
+    for name, rs in groups.items():
+        if rs:
+            n = len(rs)
+            print(
+                f"  {name:<20} n={n:<3} girdi={sum(r.prompt_tokens for r in rs) / n:.0f}"
+                f"  çıktı={sum(r.completion_tokens for r in rs) / n:.0f} token"
+                f"  süre={sum(r.latency_s for r in rs) / n:.1f}s"
+                f"  (en uzun {max(r.latency_s for r in rs):.1f}s)"
+            )
+
+
 def save_results(
     results: list[RunResult], args: argparse.Namespace, model: str
 ) -> Path:
@@ -466,6 +511,7 @@ def main() -> None:
             raise SystemExit(f"Senaryo bulunamadı: {args.scenario}")
 
     s = get_settings()
+    meter = TokenMeter()
     llm = OpenAICompatibleClient(
         base_url=s.llm_base_url,
         api_key=s.openai_api_key,
@@ -474,6 +520,7 @@ def main() -> None:
         total_timeout=s.llm_total_timeout,
         max_retries=s.llm_max_retries,
         reasoning_effort=s.llm_reasoning_effort,
+        on_usage=meter.add,
     )
     moderation = OpenAIModerationClient(s.openai_api_key, s.moderation_model)
     knowledge = build_knowledge(s.openai_api_key, s.embedding_model)
@@ -489,7 +536,7 @@ def main() -> None:
         results = list(
             pool.map(
                 lambda job: run_scenario(
-                    job[0], job[1], llm, knowledge, moderation, judge
+                    job[0], job[1], llm, knowledge, moderation, judge, meter
                 ),
                 jobs,
             )
@@ -502,6 +549,7 @@ def main() -> None:
                 print_run(r, args.verbose)
 
     print_summary(results, scenarios)
+    print_costs(results)
     path = save_results(results, args, s.llm_model)
     print(f"\nSonuçlar: {path}")
 

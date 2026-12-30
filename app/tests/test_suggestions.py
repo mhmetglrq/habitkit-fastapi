@@ -48,8 +48,8 @@ class FakeModeration:
         self.error: Exception | None = None
         self.texts: list[str] = []
 
-    def needs_support(self, text):
-        self.texts.append(text)
+    def needs_support(self, texts):
+        self.texts += texts
         if self.error:
             raise self.error
         return self.flagged
@@ -198,7 +198,23 @@ def test_llm_check_still_runs_when_moderation_is_down(client, llm, moderation):
     assert response.json()["support_message"] == SUPPORT_MESSAGES["en"]
 
 
-def test_no_goal_is_not_moderated(client, moderation):
+def test_goal_and_habit_names_are_moderated_together(client, moderation):
+    habits = [HABIT, HABIT | {"name": "Read"}]
+    client.post(URL, json={"goal": "Sleep better", "habits": habits})
+    assert moderation.texts == ["Sleep better", "Walk", "Read"]
+
+
+def test_harmful_habit_name_returns_support_without_a_goal(client, llm, moderation):
+    moderation.flagged = True
+
+    response = client.post(URL, json={"habits": [HABIT | {"name": "bad habit"}]})
+
+    assert moderation.texts == ["bad habit"]
+    assert response.json()["support_message"] == SUPPORT_MESSAGES["en"]
+    assert llm.messages == []
+
+
+def test_request_without_user_text_is_not_moderated(client, moderation):
     client.post(URL, json={"goal": "   "})
     assert moderation.texts == []
 

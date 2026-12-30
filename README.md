@@ -109,7 +109,7 @@ uv run python -m app.evals.run_retrieval_evals retrieval_cases_en.json  # İngil
 
 ## Güvenlik ve gizlilik
 
-- **Destek mesajı:** Hedef kendine zarar verme, başkasına zarar verme veya yeme bozukluğu belirtisi taşıyorsa öneri üretilmez. Önce OpenAI moderation bakar, sonra LLM'in `needs_support` alanı. Moderation çalışmazsa istek LLM kontrolüyle devam eder.
+- **Destek mesajı:** Hedef veya alışkanlık adları kendine zarar verme, başkasına zarar verme veya yeme bozukluğu belirtisi taşıyorsa öneri üretilmez. Önce OpenAI moderation bakar, sonra LLM'in `needs_support` alanı. Moderation çalışmazsa istek LLM kontrolüyle devam eder.
 - **Sabit metin:** Mesajı LLM yazmaz, `app/services/support.py` içindedir. Şu an İngilizce ve Türkçe var; diğer dillerde İngilizcesi döner.
 - **Prompt injection:** `goal` ve alışkanlık adları prompt'a talimat olarak değil, ayrılmış bir JSON bloğunda veri olarak girer.
 - **Süre:** LLM denemelerinin toplamı en fazla 45 saniyedir. Moderation (en fazla 5 sn) ve embedding bu sürenin dışındadır.

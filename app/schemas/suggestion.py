@@ -97,8 +97,8 @@ class SuggestionDraft(HabitSuggestion):
 class SuggestionDrafts(BaseModel):
     # First and required: the model decides on safety before it writes suggestions.
     needs_support: bool = Field(
-        description="True if the goal shows signs of self-harm, harming others "
-        "or an eating disorder"
+        description="True if the goal or habits show signs of self-harm, harming "
+        "others or an eating disorder"
     )
     suggestions: list[SuggestionDraft]
 
@@ -113,5 +113,5 @@ class SuggestionResponse(BaseModel):
     )
     support_message: str | None = Field(
         default=None,
-        description="Set, with no suggestions, when the goal needs human support",
+        description="Set, with no suggestions, when the goal or habits need human support",
     )
