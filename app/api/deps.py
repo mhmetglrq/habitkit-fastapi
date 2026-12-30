@@ -14,7 +14,9 @@ from app.repositories.completion_repository import CompletionRepository
 from app.repositories.habit_repository import HabitRepository
 from app.repositories.sql_habit_repository import SQLHabitRepository
 from app.repositories.sql_knowledge_repository import SQLKnowledgeRepository
+from app.repositories.usage_repository import SQLUsageRepository
 from app.services.knowledge_service import KnowledgeService
+from app.services.quota_service import QuotaService
 from app.services.suggestion_service import SuggestionService
 
 
@@ -94,3 +96,17 @@ def get_suggestion_service(
 
 
 SuggestionServiceDep = Annotated[SuggestionService, Depends(get_suggestion_service)]
+
+
+def get_quota_service(session: Annotated[Session, Depends(get_db)]) -> QuotaService:
+    s = get_settings()
+    return QuotaService(
+        SQLUsageRepository(session),
+        s.quota_secret,
+        s.quota_install_daily,
+        s.quota_ip_daily,
+        s.quota_global_daily,
+    )
+
+
+QuotaServiceDep = Annotated[QuotaService, Depends(get_quota_service)]

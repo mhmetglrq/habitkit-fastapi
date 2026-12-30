@@ -1,15 +1,22 @@
 import json
 import logging
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.deps import get_knowledge_service, get_llm_client, get_moderation_client
+from app.api.deps import (
+    get_knowledge_service,
+    get_llm_client,
+    get_moderation_client,
+    get_quota_service,
+)
 from app.llm.client import LLMError
 from app.main import app
 from app.prompts.habit_suggestions import SYSTEM_PROMPT, build_user_prompt
 from app.schemas.knowledge import KnowledgeHit
 from app.schemas.suggestion import HabitInput, SuggestionDrafts
+from app.tests.test_quota import make_quota
 from app.services.support import SUPPORT_MESSAGES
 
 URL = "/api/suggestions"
@@ -81,12 +88,14 @@ def knowledge():
 
 @pytest.fixture
 def client(llm, moderation, knowledge):
+    quota = make_quota(install=2)
     app.dependency_overrides = {
+        get_quota_service: lambda: quota,
         get_llm_client: lambda: llm,
         get_moderation_client: lambda: moderation,
         get_knowledge_service: lambda: knowledge,
     }
-    yield TestClient(app)
+    yield TestClient(app, headers={"X-Install-ID": str(uuid4())})
     app.dependency_overrides = {}
 
 
@@ -253,3 +262,24 @@ def test_503_hides_the_error_and_logs_hold_no_user_text(client, llm, caplog):
     assert response.status_code == 503
     assert "internal" not in response.text
     assert "secret" not in caplog.text
+
+
+def test_quota_counts_down_then_returns_429(client):
+    responses = [client.post(URL) for _ in range(3)]
+
+    assert [r.status_code for r in responses] == [200, 200, 429]
+    assert [r.headers["X-Quota-Remaining"] for r in responses] == ["1", "0", "0"]
+
+
+def test_errors_and_support_answers_do_not_use_quota(client, llm):
+    llm.error = LLMError("down")
+    assert client.post(URL).status_code == 503
+
+    llm.error = None
+    llm.needs_support = True
+    assert client.post(URL).headers["X-Quota-Remaining"] == "2"
+
+
+@pytest.mark.parametrize("headers", [{"X-Install-ID": ""}, {"X-Install-ID": "abc"}])
+def test_install_id_must_be_a_uuid(client, headers):
+    assert client.post(URL, headers=headers).status_code == 422
