@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 from app.core.config import get_settings
@@ -8,7 +9,8 @@ from app.repositories.sql_knowledge_repository import SQLKnowledgeRepository
 from app.schemas.knowledge import KnowledgeHit
 from app.services.knowledge_service import KnowledgeService
 
-CASES_PATH = Path(__file__).parent / "retrieval_cases.json"
+CASES_FILE = sys.argv[1] if len(sys.argv) > 1 else "retrieval_cases.json"
+CASES_PATH = Path(__file__).parent / CASES_FILE
 
 
 def heading(hit: KnowledgeHit) -> str:
