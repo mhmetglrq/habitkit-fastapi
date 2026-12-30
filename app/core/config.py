@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal
 
 from openai.types.shared import ReasoningEffort
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,7 +29,14 @@ class Settings(BaseSettings):
     quota_install_daily: int = 5
     quota_ip_daily: int = 100
     quota_global_daily: int = 2000
+    # Set only behind a proxy that always overwrites this header.
+    client_ip_header: str | None = None
 
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, value: str) -> str:
+        """Hosting providers give postgresql://, SQLAlchemy needs the driver name."""
+        return value.replace("postgresql://", "postgresql+psycopg://", 1)
 
 @lru_cache
 def get_settings() -> Settings:

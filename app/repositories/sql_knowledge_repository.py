@@ -40,7 +40,9 @@ class SQLKnowledgeRepository:
             .order_by(distance)
             .limit(limit)
         )
-        return [
+        hits = [
             KnowledgeHit(text=row.text, source=row.source, score=1 - row.distance)
             for row in self.session.execute(stmt)
         ]
+        self.session.rollback()  # free the connection before the slow LLM call
+        return hits
