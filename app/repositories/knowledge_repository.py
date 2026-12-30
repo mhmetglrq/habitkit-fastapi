@@ -1,11 +1,13 @@
 import math
 from typing import Protocol
 
-from app.schemas.knowledge import KnowledgeHit
+from app.schemas.knowledge import KnowledgeHit, KnowledgeText
 
 
 class KnowledgeRepository(Protocol):
-    def add(self, text: str, embedding: list[float]) -> None: ...
+    def replace_all(
+        self, chunks: list[KnowledgeText], embeddings: list[list[float]]
+    ) -> None: ...
     def search(self, embedding: list[float], limit: int = 3) -> list[KnowledgeHit]: ...
 
 
@@ -18,14 +20,20 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
 
 class InMemoryKnowledgeRepository:
     def __init__(self) -> None:
-        self._items: list[tuple[str, list[float]]] = []
+        self._items: list[tuple[KnowledgeText, list[float]]] = []
 
-    def add(self, text: str, embedding: list[float]) -> None:
-        self._items.append((text, embedding))
+    def replace_all(
+        self, chunks: list[KnowledgeText], embeddings: list[list[float]]
+    ) -> None:
+        self._items = list(zip(chunks, embeddings, strict=True))
 
     def search(self, embedding: list[float], limit: int = 3) -> list[KnowledgeHit]:
         hits = [
-            KnowledgeHit(text=text, score=cosine_similarity(embedding, vector))
-            for text, vector in self._items
+            KnowledgeHit(
+                text=chunk.text,
+                score=cosine_similarity(embedding, vector),
+                source=chunk.source,
+            )
+            for chunk, vector in self._items
         ]
         return sorted(hits, key=lambda h: h.score, reverse=True)[:limit]

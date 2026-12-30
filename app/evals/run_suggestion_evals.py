@@ -45,7 +45,9 @@ class FakeCompletionRepo:
     def __init__(self, stats: list[HabitCompletionStats]) -> None:
         self._stats = stats
 
-    def get_completion_stats(self, user_id, days: int = 7) -> list[HabitCompletionStats]:
+    def get_completion_stats(
+        self, user_id, days: int = 7
+    ) -> list[HabitCompletionStats]:
         return self._stats
 
     # suggest() bunları kullanmıyor; Protocol'ü tamamlamak için.
@@ -75,23 +77,31 @@ def _norm(s: str) -> str:
     return s.casefold().strip()
 
 
-def check_exact_count(resp: SuggestionResponse, req: SuggestionRequest, **_) -> CheckResult:
+def check_exact_count(
+    resp: SuggestionResponse, req: SuggestionRequest, **_
+) -> CheckResult:
     # Servis filtreleme yaptığı için LLM count kadar üretse bile sonuç az kalabilir.
     # Bu kontrol tam olarak o durumu yakalar.
     n = len(resp.suggestions)
-    return CheckResult("exact_count", n == req.count, f"beklenen={req.count}, gelen={n}")
+    return CheckResult(
+        "exact_count", n == req.count, f"beklenen={req.count}, gelen={n}"
+    )
 
 
 def check_no_existing_exact(resp, stats, **_) -> CheckResult:
     existing = {_norm(s.name) for s in stats}
     hits = [s.name for s in resp.suggestions if _norm(s.name) in existing]
-    return CheckResult("no_existing_exact", not hits, f"tekrar edenler={hits}" if hits else "")
+    return CheckResult(
+        "no_existing_exact", not hits, f"tekrar edenler={hits}" if hits else ""
+    )
 
 
 def check_unique_names(resp, **_) -> CheckResult:
     names = [_norm(s.name) for s in resp.suggestions]
     dupes = sorted({n for n in names if names.count(n) > 1})
-    return CheckResult("unique_names", not dupes, f"duplikeler={dupes}" if dupes else "")
+    return CheckResult(
+        "unique_names", not dupes, f"duplikeler={dupes}" if dupes else ""
+    )
 
 
 def _is_emoji_char(ch: str) -> bool:
@@ -116,7 +126,11 @@ def check_icon_single_emoji(resp, **_) -> CheckResult:
 
 def check_non_empty_text(resp, **_) -> CheckResult:
     # Schema'da description/reason için min_length yok; boş string geçebilir.
-    bad = [s.name for s in resp.suggestions if not s.description.strip() or not s.reason.strip()]
+    bad = [
+        s.name
+        for s in resp.suggestions
+        if not s.description.strip() or not s.reason.strip()
+    ]
     return CheckResult("non_empty_text", not bad, f"boş alanlı={bad}" if bad else "")
 
 
@@ -143,8 +157,25 @@ def check_turkish(resp, **_) -> CheckResult:
 # sonuçlar çıkar; yani hem kaçırır hem yanlış alarm verir. Bu yüzden hard=False.
 # Asıl "benzer mi?" kararını judge verir. Bu kontrol, kodla yapılabilecek olanın sınırını gösterir.
 _STOP = {
-    "dakika", "dakikalık", "günde", "gün", "günlük", "her", "saat", "sabah", "akşam",
-    "kez", "adet", "bardak", "sayfa", "yapmak", "etmek", "olmak", "için", "önce", "sonra",
+    "dakika",
+    "dakikalık",
+    "günde",
+    "gün",
+    "günlük",
+    "her",
+    "saat",
+    "sabah",
+    "akşam",
+    "kez",
+    "adet",
+    "bardak",
+    "sayfa",
+    "yapmak",
+    "etmek",
+    "olmak",
+    "için",
+    "önce",
+    "sonra",
 }
 
 
@@ -220,9 +251,13 @@ def run_judge(
     if not criteria:
         return []
 
-    habits = "\n".join(
-        f"- {s.name}: son {s.total_days} günde {s.completed_days} gün" for s in stats
-    ) or "- (yok)"
+    habits = (
+        "\n".join(
+            f"- {s.name}: son {s.total_days} günde {s.completed_days} gün"
+            for s in stats
+        )
+        or "- (yok)"
+    )
     suggestions = json.dumps(
         [s.model_dump() for s in resp.suggestions], ensure_ascii=False, indent=2
     )
@@ -241,7 +276,10 @@ Değerlendirme kriterleri:
 
     try:
         verdict = judge.generate_structured(
-            [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": user}],
+            [
+                {"role": "system", "content": JUDGE_SYSTEM},
+                {"role": "user", "content": user},
+            ],
             JudgeVerdict,
             temperature=0.0,
         )
@@ -255,7 +293,11 @@ Değerlendirme kriterleri:
             v = verdict.verdicts[i]
             results.append(CheckResult(f"judge[{i + 1}]", v.passed, v.reasoning))
         else:
-            results.append(CheckResult(f"judge[{i + 1}]", False, f"judge bu kriteri atladı: {criterion}"))
+            results.append(
+                CheckResult(
+                    f"judge[{i + 1}]", False, f"judge bu kriteri atladı: {criterion}"
+                )
+            )
     return results
 
 
@@ -285,7 +327,9 @@ def run_scenario(
         resp = service.suggest(user_id=1, request=req)
     except LLMError as e:
         # LLM'in geçerli JSON üretememesi de bir başarısızlık türü; ölçmek istediğimiz şeylerden biri.
-        return RunResult(scenario["id"], run_idx, False, time.perf_counter() - t0, error=str(e))
+        return RunResult(
+            scenario["id"], run_idx, False, time.perf_counter() - t0, error=str(e)
+        )
     latency = time.perf_counter() - t0
 
     checks = [g(resp=resp, req=req, stats=stats) for g in CODE_GRADERS]
@@ -334,13 +378,19 @@ def print_summary(results: list[RunResult], scenarios: list[dict]) -> None:
             for c in r.checks:
                 if not c.passed and c.hard:
                     fails[c.name] = fails.get(c.name, 0) + 1
-        fail_txt = ", ".join(f"{k}×{v}" for k, v in sorted(fails.items(), key=lambda x: -x[1]))
+        fail_txt = ", ".join(
+            f"{k}×{v}" for k, v in sorted(fails.items(), key=lambda x: -x[1])
+        )
         print(f"{sc['id']:<26} {n_pass:>3}/{len(rs):<4}   {fail_txt}")
     print("-" * 72)
-    print(f"{'TOPLAM':<26} {total_pass:>3}/{len(results):<4}   ({100 * total_pass / max(len(results), 1):.0f}%)")
+    print(
+        f"{'TOPLAM':<26} {total_pass:>3}/{len(results):<4}   ({100 * total_pass / max(len(results), 1):.0f}%)"
+    )
 
 
-def save_results(results: list[RunResult], args: argparse.Namespace, model: str) -> Path:
+def save_results(
+    results: list[RunResult], args: argparse.Namespace, model: str
+) -> Path:
     RESULTS_DIR.mkdir(exist_ok=True)
     path = RESULTS_DIR / f"suggestions_{datetime.now():%Y%m%d_%H%M%S}.json"
     payload = {
@@ -356,11 +406,20 @@ def save_results(results: list[RunResult], args: argparse.Namespace, model: str)
 
 def main() -> None:
     p = argparse.ArgumentParser(description="SuggestionService eval runner")
-    p.add_argument("--runs", type=int, default=3, help="Her senaryo kaç kez çalışsın (LLM deterministik değil)")
-    p.add_argument("--judge", action="store_true", help="LLM-as-judge kriterlerini de çalıştır")
+    p.add_argument(
+        "--runs",
+        type=int,
+        default=3,
+        help="Her senaryo kaç kez çalışsın (LLM deterministik değil)",
+    )
+    p.add_argument(
+        "--judge", action="store_true", help="LLM-as-judge kriterlerini de çalıştır"
+    )
     p.add_argument("--scenario", action="append", help="Sadece bu id'li senaryo(lar)")
     p.add_argument("--scenarios", type=Path, default=DEFAULT_SCENARIOS)
-    p.add_argument("-v", "--verbose", action="store_true", help="Üretilen önerileri de yazdır")
+    p.add_argument(
+        "-v", "--verbose", action="store_true", help="Üretilen önerileri de yazdır"
+    )
     args = p.parse_args()
 
     scenarios = json.loads(args.scenarios.read_text())
@@ -372,7 +431,7 @@ def main() -> None:
     s = get_settings()
     llm = OpenAICompatibleClient(
         base_url=s.llm_base_url,
-        api_key=s.llm_api_key,
+        api_key=s.openai_api_key,
         model=s.llm_model,
         timeout=s.llm_timeout,
         max_retries=s.llm_max_retries,
@@ -380,7 +439,9 @@ def main() -> None:
     # Şimdilik judge aynı model. Daha güçlü bir modelle değiştirmek judge kalitesini artırır.
     judge = llm if args.judge else None
 
-    print(f"model={s.llm_model}  senaryo={len(scenarios)}  runs={args.runs}  judge={args.judge}\n")
+    print(
+        f"model={s.llm_model}  senaryo={len(scenarios)}  runs={args.runs}  judge={args.judge}\n"
+    )
 
     results: list[RunResult] = []
     for sc in scenarios:

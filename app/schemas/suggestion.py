@@ -33,8 +33,21 @@ class HabitSuggestion(BaseModel):
         description="Reason for suggesting this habit",
     )
 
+class SuggestionDraft(HabitSuggestion):
+    source_ids: list[int] = Field(
+        ..., description="Numbers of the notes this suggestion is based on"
+    )
+
+
+class SuggestionDrafts(BaseModel):
+    suggestions: list[SuggestionDraft]
+
+
+class SourcedSuggestion(HabitSuggestion):
+    sources: list[str] = Field(default_factory=list)
+
 
 class SuggestionResponse(BaseModel):
-    suggestions: list[HabitSuggestion] = Field(
+    suggestions: list[SourcedSuggestion] = Field(
         ..., description="List of suggested habits", max_length=5
     )

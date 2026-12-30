@@ -16,7 +16,9 @@ class OpenAIEmbeddingClient:
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         try:
-            response = self._client.embeddings.create(model=self._model, input=texts)
+            response = self._client.embeddings.create(
+                model=self._model, input=texts, dimensions=1536
+            )
         except OpenAIError as e:
             raise LLMError(f"OpenAI embedding error: {e!s}") from e
         return [item.embedding for item in response.data]

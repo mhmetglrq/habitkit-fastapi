@@ -22,10 +22,12 @@ class OpenAICompatibleClient:
         model: str,
         timeout: float = 120.0,
         max_retries: int = 2,
+        reasoning_effort: str = "none",
     ) -> None:
         self._client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
         self._model = model
         self._max_retries = max_retries
+        self._reasoning_effort = reasoning_effort
 
     def generate_structured(
         self,
@@ -43,7 +45,7 @@ class OpenAICompatibleClient:
         response_format = {
             "type": "json_schema",
             "json_schema": {
-                "name": response_model.model_json_schema(),
+                "name": response_model.__name__,
                 "schema": response_model.model_json_schema(),
             },
         }
@@ -57,6 +59,7 @@ class OpenAICompatibleClient:
                     messages=messages,
                     temperature=temperature,
                     response_format=response_format,
+                    reasoning_effort=self._reasoning_effort,
                 )
                 content = completion.choices[0].message.content or ""
                 content = _THINK_RE.sub("", content)  # Remove <think>...</think> tags
