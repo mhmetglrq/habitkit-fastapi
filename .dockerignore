@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+.agents
+.claude
+**/__pycache__
+app/tests
+app/evals
+.DS_Store
