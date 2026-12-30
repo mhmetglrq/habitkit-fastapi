@@ -38,11 +38,6 @@ def test_chunk_keeps_title_heading_and_source():
     ]
 
 
-class FakeCompletionRepo:
-    def get_completion_stats(self, user_id, days=7):
-        return []
-
-
 class FakeEmbeddings:
     def embed(self, texts):
         return [[1.0, 0.0] for _ in texts]
@@ -57,20 +52,20 @@ class FakeLLM:
         self.prompt = messages[1]["content"]
         draft = {
             "name": "Telefonu bırak",
-            "icon": "🌙",
+            "icon": "moon.fill",
             "color": "#112233",
             "description": "Yatmadan önce telefonu bırak.",
             "reason": "Uykuya yardımcı olur.",
             "source_ids": self.source_ids,
         }
-        return SuggestionDrafts.model_validate({"suggestions": [draft]})
+        return SuggestionDrafts.model_validate({"needs_support": False, "suggestions": [draft]})
 
 
 def suggest(llm, goal):
     knowledge = KnowledgeService(InMemoryKnowledgeRepository(), FakeEmbeddings())
     knowledge.index([KnowledgeText(text="No screens.", source="https://cdc.gov")])
-    service = SuggestionService(FakeCompletionRepo(), llm, knowledge)
-    return service.suggest(1, SuggestionRequest(count=1, goal=goal)).suggestions[0]
+    service = SuggestionService(llm, knowledge)
+    return service.suggest(SuggestionRequest(count=1, goal=goal)).suggestions[0]
 
 
 def test_note_reaches_prompt_and_source_reaches_response():

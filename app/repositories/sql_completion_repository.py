@@ -41,7 +41,7 @@ class SQLCompletionRepository(CompletionRepository):
             habit_id=habit_completions_query.habit_id,
             end_date=habit_completions_query.end_date,
             start_date=habit_completions_query.start_date,
-            dates=[completion.completion_date for completion in completions],
+            dates={completion.completion_date for completion in completions},
         )
 
     def toggle_completion(
